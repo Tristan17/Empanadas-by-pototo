@@ -1,0 +1,2290 @@
+    <script>
+        // Shopping Cart State
+        let cart = [];
+        let deliveryFee = 0;
+
+        // Page Navigation
+        function showPage(pageId) {
+            document.querySelectorAll('.page').forEach(page => {
+                page.classList.remove('active');
+            });
+            document.getElementById(pageId).classList.add('active');
+            document.getElementById(pageId).classList.add('fade-in');
+            window.scrollTo(0, 0);
+        }
+
+        // Cart Functions
+        function addToCart(productName, price) {
+            const existingItem = cart.find(item => item.name === productName);
+            
+            if (existingItem) {
+                existingItem.quantity++;
+            } else {
+                cart.push({
+                    name: productName,
+                    price: price,
+                    quantity: 1
+                });
+            }
+            
+            updateCartCount();
+            showNotification('Producto agregado al carrito');
+        }
+
+        function removeFromCart(index) {
+            cart.splice(index, 1);
+            updateCartCount();
+            renderCart();
+        }
+
+        function updateQuantity(index, change) {
+            cart[index].quantity += change;
+            if (cart[index].quantity <= 0) {
+                removeFromCart(index);
+            } else {
+                renderCart();
+            }
+            updateCartCount();
+        }
+
+        function updateCartCount() {
+            const count = cart.reduce((sum, item) => sum + item.quantity, 0);
+            const cartCount = document.getElementById('cartCount');
+            if (count > 0) {
+                cartCount.textContent = count;
+                cartCount.style.display = 'flex';
+            } else {
+                cartCount.style.display = 'none';
+            }
+        }
+
+        function showCart() {
+            renderCart();
+            showPage('cart');
+        }
+
+        function renderCart() {
+            const cartItems = document.getElementById('cartItems');
+            const cartSummary = document.getElementById('cartSummary');
+            
+            if (cart.length === 0) {
+                cartItems.innerHTML = '<p style="text-align: center; padding: 2rem; color: #666;">Tu carrito está vacío</p>';
+                cartSummary.innerHTML = '';
+                return;
+            }
+            
+            let itemsHtml = '';
+            let subtotal = 0;
+            
+            cart.forEach((item, index) => {
+                const itemTotal = item.price * item.quantity;
+                subtotal += itemTotal;
+                itemsHtml += `
+                    <div class="cart-item">
+                        <div class="cart-item-info">
+                            <strong>${item.name}</strong><br>
+                            <span style="color: #666;">RD$ ${item.price.toFixed(2)}</span>
+                        </div>
+                        <div class="cart-item-actions">
+                            <button class="qty-btn" onclick="updateQuantity(${index}, -1)">-</button>
+                            <span style="margin: 0 0.5rem; font-weight: bold;">${item.quantity}</span>
+                            <button class="qty-btn" onclick="updateQuantity(${index}, 1)">+</button>
+                            <span style="margin-left: 1rem; font-weight: bold; color: #8B4513;">RD$ ${itemTotal.toFixed(2)}</span>
+                            <button class="remove-btn" onclick="removeFromCart(${index})">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            cartItems.innerHTML = itemsHtml;
+            
+            const total = subtotal + deliveryFee;
+            cartSummary.innerHTML = `
+                <div class="order-summary-item">
+                    <span>Subtotal:</span>
+                    <span>RD$ ${subtotal.toFixed(2)}</span>
+                </div>
+                <div class="order-summary-item">
+                    <span>Envío:</span>
+                    <span>RD$ ${deliveryFee.toFixed(2)}</span>
+                </div>
+                <div class="order-summary-total">
+                    <span>Total:</span>
+                    <span>RD$ ${total.toFixed(2)}</span>
+                </div>
+            `;
+        }
+
+        function proceedToCheckout() {
+            if (cart.length === 0) {
+                alert('Tu carrito está vacío');
+                return;
+            }
+            renderCheckoutSummary();
+            showPage('checkout');
+        }
+
+        function renderCheckoutSummary() {
+            const checkoutSummary = document.getElementById('checkoutSummary');
+            let subtotal = 0;
+            let itemsHtml = '';
+            
+            cart.forEach(item => {
+                const itemTotal = item.price * item.quantity;
+                subtotal += itemTotal;
+                itemsHtml += `
+                    <div class="order-summary-item">
+                        <span>${item.name} x${item.quantity}</span>
+                        <span>RD$ ${itemTotal.toFixed(2)}</span>
+                    </div>
+                `;
+            });
+            
+            // Check delivery option
+            const deliveryRadio = document.querySelector('input[name="delivery"]:checked');
+            if (deliveryRadio && deliveryRadio.value === 'delivery') {
+                deliveryFee = 100;
+            } else {
+                deliveryFee = 0;
+            }
+            
+            const total = subtotal + deliveryFee;
+            
+            checkoutSummary.innerHTML = `
+                ${itemsHtml}
+                <div class="order-summary-item" style="margin-top: 1rem; padding-top: 1rem; border-top: 1px solid #DDD;">
+                    <span>Subtotal:</span>
+                    <span>RD$ ${subtotal.toFixed(2)}</span>
+                </div>
+                <div class="order-summary-item">
+                    <span>Envío:</span>
+                    <span>RD$ ${deliveryFee.toFixed(2)}</span>
+                </div>
+                <div class="order-summary-total">
+                    <span>Total:</span>
+                    <span>RD$ ${total.toFixed(2)}</span>
+                </div>
+            `;
+        }
+
+        // Listen for delivery option changes
+        document.addEventListener('change', function(e) {
+            if (e.target.name === 'delivery') {
+                renderCheckoutSummary();
+            }
+        });
+
+        function togglePaymentInfo() {
+            const paymentMethod = document.querySelector('input[name="payment"]:checked').value;
+            const bankInfo = document.getElementById('bankTransferInfo');
+            const pickupInfo = document.getElementById('pickupPaymentInfo');
+            const receiptUpload = document.getElementById('receiptUploadGroup');
+            
+            if (paymentMethod === 'transfer') {
+                bankInfo.style.display = 'block';
+                pickupInfo.style.display = 'none';
+                receiptUpload.style.display = 'block';
+            } else {
+                bankInfo.style.display = 'none';
+                pickupInfo.style.display = 'block';
+                receiptUpload.style.display = 'none';
+            }
+        }
+
+        function placeOrder() {
+            const name = document.getElementById('checkoutName').value;
+            const email = document.getElementById('checkoutEmail').value;
+            const phone = document.getElementById('checkoutPhone').value;
+            const paymentMethod = document.querySelector('input[name="payment"]:checked').value;
+            
+            if (!name || !email || !phone) {
+                alert('Por favor complete todos los campos requeridos');
+                return;
+            }
+            
+            // Generate Order ID
+            const orderId = 'BBK-2025-' + String(Math.floor(Math.random() * 10000)).padStart(4, '0');
+            document.getElementById('orderIdDisplay').textContent = orderId;
+            
+            // Update confirmation message based on payment method
+            const confirmationCard = document.querySelector('.confirmation-card');
+            if (paymentMethod === 'pickup') {
+                confirmationCard.innerHTML = `
+                    <div class="confirmation-icon">
+                        <i class="fas fa-check"></i>
+                    </div>
+                    <h2 style="color: #8B4513; margin-bottom: 1rem;">¡Pedido Confirmado!</h2>
+                    <p style="margin-bottom: 1rem;">Su pedido ha sido recibido exitosamente.</p>
+                    <div style="background: #F5F5DC; padding: 1rem; border-radius: 8px; margin: 1rem 0;">
+                        <strong style="color: #8B4513;">Pago al Recoger</strong><br><br>
+                        Puede pagar en efectivo o con tarjeta cuando recoja su pedido en nuestra tienda.<br><br>
+                        <strong style="color: #8B4513;">Su Order ID:</strong><br>
+                        <span style="font-size: 1.2rem; color: #8B4513; font-weight: bold;">${orderId}</span><br><br>
+                        <em>Por favor presente este número cuando recoja su pedido.</em>
+                    </div>
+                    <button class="cta-button" onclick="sendWhatsAppConfirmation('${orderId}')">
+                        <i class="fab fa-whatsapp"></i> Confirmar por WhatsApp
+                    </button>
+                    <br><br>
+                    <a href="#" onclick="showPage('inicio')" style="color: #8B4513; text-decoration: underline;">Volver al Inicio</a>
+                `;
+            }
+            
+            // Clear cart
+            cart = [];
+            updateCartCount();
+            
+            // Show confirmation
+            showPage('confirmation');
+        }
+
+        function sendWhatsAppConfirmation(orderId) {
+            const message = `Hola! He realizado un pedido. Mi Order ID es: ${orderId}`;
+            window.open(`https://wa.me/18091234567?text=${encodeURIComponent(message)}`, '_blank');
+        }
+
+        function sendWhatsAppReceipt() {
+            const orderId = document.getElementById('orderIdDisplay').textContent;
+            const message = `Hola! He completado mi pedido. Mi Order ID es: ${orderId}. Adjunto el comprobante de transferencia.`;
+            window.open(`https://wa.me/18091234567?text=${encodeURIComponent(message)}`, '_blank');
+        }
+
+        function showNotification(message) {
+            const notification = document.createElement('div');
+            notification.style.cssText = `
+                position: fixed;
+                top: 100px;
+                right: 20px;
+                background: #28A745;
+                color: white;
+                padding: 1rem 1.5rem;
+                border-radius: 8px;
+                box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+                z-index: 10000;
+                animation: slideIn 0.3s ease-out;
+            `;
+            notification.innerHTML = `<i class="fas fa-check-circle"></i> ${message}`;
+            document.body.appendChild(notification);
+            
+            setTimeout(() => {
+                notification.style.animation = 'slideOut 0.3s ease-in';
+                setTimeout(() => notification.remove(), 300);
+            }, 2000);
+        }
+
+        // Form Submissions
+        document.getElementById('pedidosForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            alert('¡Gracias por su solicitud! Nos pondremos en contacto con usted pronto.');
+            this.reset();
+        });
+
+        document.getElementById('pedidosDetalleForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const form = e.target;
+            const formData = new FormData(form);
+            
+            let orderSummary = 'Resumen del Pedido:\n\n';
+            let hasItems = false;
+            
+            const products = {
+                'qty_10001': {name: 'Empanadas de Pollo', price: 50},
+                'qty_10002': {name: 'Empanadas de Pollo y Queso', price: 50},
+                'qty_10003': {name: 'Empanadas de Queso', price: 40},
+                'qty_10004': {name: 'Empanadas de Jamón y Queso', price: 40},
+                'qty_10005': {name: 'Empanadas de Queso Blanco', price: 40},
+                'qty_10006': {name: 'Empanadas de Carne Molida', price: 50},
+                'qty_10007': {name: 'Empanadas de Salsa Pizza', price: 40},
+                'qty_10008': {name: 'Empanadas de Doble Queso', price: 40},
+                'qty_10009': {name: 'Empanadas de Lambí', price: 100},
+                'qty_10010': {name: 'Empanadas de Camarones', price: 100},
+                'qty_10011': {name: 'Pastelitos de Pollo', price: 35},
+                'qty_10012': {name: 'Pastelitos de Jamón y Queso', price: 35},
+                'qty_10013': {name: 'Pastelitos de Carne Molida', price: 35},
+                'qty_10014': {name: 'Pastelitos de Ricotta y Albahaca', price: 35},
+                'qty_10015': {name: 'Bollitos de Yuca', price: 40},
+                'qty_10016': {name: 'Quipes', price: 40},
+                'qty_10017': {name: 'Croquetas de Pollo', price: 40},
+                'qty_10018': {name: 'Violados', price: 40},
+                'qty_10019': {name: 'Jugos Naturales', price: 50},
+                'qty_10020': {name: 'Refrescos', price: 30},
+                'qty_10021': {name: 'Coca Cola', price: 35},
+                'qty_10022': {name: 'Jugo Linda de Pera', price: 45},
+                'qty_10023': {name: 'Pastelitos de Bocadillos', price: 20},
+                'qty_10024': {name: 'Quipes de Bocadillos', price: 20},
+                'qty_10024b': {name: 'Bollitos de Bocadillos', price: 20},
+                'qty_10025': {name: 'Croquetas de Bocadillos', price: 20},
+                'qty_10026': {name: 'Sandwichitos Bocadillos', price: 30},
+                'qty_10027': {name: 'Albondiguitas Bocadillos', price: 30},
+                'qty_10028': {name: 'Café Negro', price: 20},
+                'qty_10029': {name: 'Café con Crema', price: 30}
+            };
+            
+            for (let [key, product] of Object.entries(products)) {
+                const qty = parseInt(formData.get(key) || 0);
+                if (qty > 0) {
+                    orderSummary += `${product.name}: ${qty} x RD$ ${product.price} = RD$ ${qty * product.price}\n`;
+                    hasItems = true;
+                }
+            }
+            
+            if (!hasItems) {
+                alert('Por favor seleccione al menos un producto.');
+                return;
+            }
+            
+            const total = document.getElementById('retailTotal').textContent;
+            orderSummary += `\nTotal: ${total}`;
+            
+            alert('¡Gracias por su pedido!\n\n' + orderSummary + '\n\nNos pondremos en contacto con usted para confirmar.');
+            this.reset();
+            calculateRetailTotal();
+        });
+
+        function calculateRetailTotal() {
+            const products = [
+                {name: 'qty_10001', price: 50},
+                {name: 'qty_10002', price: 50},
+                {name: 'qty_10003', price: 40},
+                {name: 'qty_10004', price: 40},
+                {name: 'qty_10005', price: 40},
+                {name: 'qty_10006', price: 50},
+                {name: 'qty_10007', price: 40},
+                {name: 'qty_10008', price: 40},
+                {name: 'qty_10009', price: 100},
+                {name: 'qty_10010', price: 100},
+                {name: 'qty_10011', price: 35},
+                {name: 'qty_10012', price: 35},
+                {name: 'qty_10013', price: 35},
+                {name: 'qty_10014', price: 35},
+                {name: 'qty_10015', price: 40},
+                {name: 'qty_10016', price: 40},
+                {name: 'qty_10017', price: 40},
+                {name: 'qty_10018', price: 40},
+                {name: 'qty_10019', price: 50},
+                {name: 'qty_10020', price: 30},
+                {name: 'qty_10021', price: 35},
+                {name: 'qty_10022', price: 45},
+                {name: 'qty_10023', price: 20},
+                {name: 'qty_10024', price: 20},
+                {name: 'qty_10024b', price: 20},
+                {name: 'qty_10025', price: 20},
+                {name: 'qty_10026', price: 30},
+                {name: 'qty_10027', price: 30},
+                {name: 'qty_10028', price: 20},
+                {name: 'qty_10029', price: 30}
+            ];
+            
+            let total = 0;
+            products.forEach(product => {
+                const select = document.querySelector(`select[name="${product.name}"]`);
+                if (select) {
+                    const qty = parseInt(select.value) || 0;
+                    total += qty * product.price;
+                }
+            });
+            
+            document.getElementById('retailTotal').textContent = 'RD$ ' + total.toFixed(2);
+        }
+
+        document.getElementById('contactForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            alert('¡Gracias por contactarnos! Responderemos su mensaje lo antes posible.');
+            this.reset();
+        });
+
+        // Product Filtering
+        function filterProducts(category) {
+            const products = document.querySelectorAll('.product-card');
+            const buttons = document.querySelectorAll('.filter-btn');
+            
+            buttons.forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            
+            products.forEach(product => {
+                if (category === 'all' || product.dataset.category === category) {
+                    product.style.display = 'block';
+                } else {
+                    product.style.display = 'none';
+                }
+            });
+        }
+
+        function downloadCatalog() {
+            alert('El catálogo PDF se descargará próximamente. Contacte con nosotros para más información.');
+        }
+
+        // Add animation styles
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes slideIn {
+                from { transform: translateX(100%); opacity: 0; }
+                to { transform: translateX(0); opacity: 1; }
+            }
+            @keyframes slideOut {
+                from { transform: translateX(0); opacity: 1; }
+                to { transform: translateX(100%); opacity: 0; }
+            }
+            .filter-btn {
+                background: white;
+                border: 2px solid #8B4513;
+                color: #8B4513;
+                padding: 10px 20px;
+                margin: 0 0.5rem;
+                border-radius: 25px;
+                cursor: pointer;
+                transition: all 0.3s ease;
+                font-weight: bold;
+            }
+            .filter-btn:hover {
+                background: #8B4513;
+                color: white;
+            }
+            .filter-btn.active {
+                background: #8B4513;
+                color: white;
+            }
+        `;
+        document.head.appendChild(style);
+    </script>
+</body>
+</html><!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bocadillos by Pototo - Tradicion y Sabor</title>
+    <meta name="description" content="Fabrica de bocadillos y pastelitos artesanales. Productos de calidad para distribuidores, supermercados y consumidores.">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Georgia', serif;
+            line-height: 1.6;
+            color: #333;
+            overflow-x: hidden;
+            background-color: #FFD700;
+        }
+
+        /* Header */
+        .header {
+            background: linear-gradient(135deg, #8B4513 0%, #A0522D 100%);
+            color: white;
+            padding: 1rem 0;
+            position: fixed;
+            width: 100%;
+            top: 0;
+            z-index: 1000;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .header input[type="checkbox"],
+        .header input[type="radio"],
+        .nav-container input,
+        .nav-container input[type="checkbox"] {
+            display: none !important;
+            visibility: hidden !important;
+            opacity: 0 !important;
+            width: 0 !important;
+            height: 0 !important;
+        }
+
+        .header i,
+        .header .fa,
+        .header .fas,
+        .header .far,
+        .header .fab,
+        .nav-container i,
+        .nav-container .fa,
+        .nav-container .fas {
+            display: none !important;
+        }
+
+        .header *::before,
+        .header *::after {
+            content: none !important;
+            display: none !important;
+        }
+
+        .nav-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 2rem;
+        }
+
+        .logo {
+            font-size: 1.8rem;
+            font-weight: bold;
+            text-decoration: none;
+            color: white;
+            display: flex;
+            align-items: center;
+        }
+
+        .logo::before,
+        .logo::after {
+            display: none !important;
+        }
+
+        .nav-right {
+            display: flex;
+            align-items: center;
+            gap: 2rem;
+        }
+
+        .logo i {
+            margin-right: 0.5rem;
+            color: #FFD700;
+        }
+
+        .nav-menu {
+            display: flex;
+            list-style: none;
+            gap: 2rem;
+        }
+
+        .nav-menu a {
+            color: white;
+            text-decoration: none;
+            font-weight: 500;
+            transition: color 0.3s ease;
+        }
+
+        .nav-menu a:hover {
+            color: #FFD700;
+        }
+
+        .mobile-menu {
+            display: none !important;
+        }
+
+        @media (max-width: 968px) {
+            .mobile-menu {
+                display: block !important;
+                background: none;
+                border: none;
+                color: white;
+                font-size: 1.5rem;
+                cursor: pointer;
+            }
+        }
+
+        .cart-button-header {
+            background: linear-gradient(135deg, #FFD700, #FFA500);
+            color: #8B4513;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-weight: bold;
+            position: relative;
+            margin-left: 1rem;
+            transition: transform 0.3s ease;
+        }
+
+        .cart-button-header::before,
+        .cart-button-header::after {
+            display: none !important;
+        }
+
+        .cart-button-header:hover {
+            transform: scale(1.05);
+        }
+
+        nav::before,
+        nav::after,
+        .nav-menu::before,
+        .nav-menu::after,
+        .nav-container::before,
+        .nav-container::after {
+            display: none !important;
+            content: none !important;
+        }
+
+        /* WhatsApp Float Button */
+        .whatsapp-float {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: #25D366;
+            color: white;
+            border-radius: 50px;
+            padding: 15px 20px;
+            text-decoration: none;
+            font-size: 1.1rem;
+            box-shadow: 0 4px 15px rgba(37, 211, 102, 0.3);
+            z-index: 1000;
+            animation: pulse 2s infinite;
+            transition: transform 0.3s ease;
+        }
+
+        .whatsapp-float:hover {
+            transform: scale(1.05);
+        }
+
+        @keyframes pulse {
+            0% { box-shadow: 0 4px 15px rgba(37, 211, 102, 0.3); }
+            50% { box-shadow: 0 4px 25px rgba(37, 211, 102, 0.5); }
+            100% { box-shadow: 0 4px 15px rgba(37, 211, 102, 0.3); }
+        }
+
+        /* Hero Section */
+        .hero {
+            background: linear-gradient(rgba(0,0,0,0.4), rgba(0,0,0,0.4)), url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800"><rect fill="%23D2B48C" width="1200" height="800"/><circle fill="%23CD853F" cx="200" cy="200" r="80"/><circle fill="%23DEB887" cx="400" cy="150" r="60"/><circle fill="%23F4A460" cx="600" cy="180" r="70"/><circle fill="%23CD853F" cx="800" cy="160" r="65"/><circle fill="%23DEB887" cx="1000" cy="190" r="75"/><rect fill="%23A0522D" x="100" y="500" width="200" height="80" rx="40"/><rect fill="%23D2691E" x="400" y="480" width="180" height="70" rx="35"/><rect fill="%23CD853F" x="700" y="520" width="160" height="60" rx="30"/><rect fill="%23F4A460" x="950" y="500" width="140" height="65" rx="32"/></svg>');
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            color: white;
+            position: relative;
+        }
+
+        .hero-content h1 {
+            font-size: 3.5rem;
+            margin-bottom: 1rem;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.7);
+            animation: fadeInUp 1s ease-out;
+        }
+
+        .hero-content p {
+            font-size: 1.3rem;
+            margin-bottom: 2rem;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.7);
+            animation: fadeInUp 1s ease-out 0.3s both;
+        }
+
+        .cta-button {
+            background: linear-gradient(135deg, #FFD700, #FFA500);
+            color: #8B4513;
+            padding: 15px 30px;
+            text-decoration: none;
+            border-radius: 30px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            display: inline-block;
+            animation: fadeInUp 1s ease-out 0.6s both;
+        }
+
+        .cta-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(255, 215, 0, 0.3);
+        }
+
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Section Styles */
+        .section {
+            padding: 4rem 0;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding-left: 2rem;
+            padding-right: 2rem;
+        }
+
+        .section-title {
+            text-align: center;
+            font-size: 2.5rem;
+            color: #8B4513;
+            margin-bottom: 3rem;
+            position: relative;
+        }
+
+        .section-title::after {
+            content: '';
+            position: absolute;
+            bottom: -10px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 80px;
+            height: 3px;
+            background: linear-gradient(135deg, #FFD700, #FFA500);
+        }
+
+        /* Products Grid */
+        .products-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 2rem;
+            margin-bottom: 2rem;
+        }
+
+        .product-card {
+            background: white;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            cursor: pointer;
+        }
+
+        .product-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .product-image {
+            height: 200px;
+            background: linear-gradient(45deg, #DEB887, #F4A460);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3rem;
+            color: #8B4513;
+            background-size: cover;
+            background-position: center;
+            position: relative;
+        }
+
+        .product-image.quipes {
+            background: linear-gradient(rgba(0,0,0,0.1), rgba(0,0,0,0.1)), 
+                        radial-gradient(circle at 30% 30%, #D2691E 20%, #CD853F 40%, #F4A460 60%);
+        }
+
+        .product-image.croquetas {
+            background: linear-gradient(rgba(0,0,0,0.1), rgba(0,0,0,0.1)), 
+                        radial-gradient(circle at 40% 40%, #DAA520 15%, #CD853F 35%, #F4A460 55%);
+        }
+
+        .product-image.empanadas {
+            background: linear-gradient(rgba(0,0,0,0.1), rgba(0,0,0,0.1)), 
+                        linear-gradient(45deg, #DEB887 30%, #F4A460 50%, #DAA520 70%);
+        }
+
+        .product-info {
+            padding: 1.5rem;
+        }
+
+        .product-info h3 {
+            color: #8B4513;
+            margin-bottom: 0.5rem;
+            font-size: 1.3rem;
+        }
+
+        .product-info p {
+            color: #666;
+            font-size: 0.95rem;
+        }
+
+        /* About Section */
+        .about {
+            background: #F5F5DC;
+            margin: 2rem 0;
+            border-radius: 15px;
+            padding: 3rem;
+        }
+
+        .about-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 3rem;
+            align-items: center;
+        }
+
+        .about-text h3 {
+            color: #8B4513;
+            font-size: 2rem;
+            margin-bottom: 1rem;
+        }
+
+        .about-image {
+            height: 250px;
+            background: linear-gradient(45deg, #CD853F, #D2691E);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 4rem;
+            color: white;
+        }
+
+        /* Contact Form */
+        .contact-form {
+            background: white;
+            padding: 2rem;
+            border-radius: 15px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .form-group {
+            margin-bottom: 1.5rem;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            color: #8B4513;
+            font-weight: bold;
+        }
+
+        .form-group input,
+        .form-group textarea,
+        .form-group select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #DDD;
+            border-radius: 8px;
+            font-size: 1rem;
+            transition: border-color 0.3s ease;
+        }
+
+        .form-group input:focus,
+        .form-group textarea:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #FFD700;
+        }
+
+        .submit-button {
+            background: linear-gradient(135deg, #8B4513, #A0522D);
+            color: white;
+            padding: 12px 30px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1.1rem;
+            cursor: pointer;
+            transition: transform 0.3s ease;
+        }
+
+        .submit-button:hover {
+            transform: translateY(-2px);
+        }
+
+        /* Footer */
+        .footer {
+            background: #8B4513;
+            color: white;
+            padding: 3rem 0 1rem;
+            text-align: center;
+        }
+
+        .footer-content {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 2rem;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 2rem;
+            margin-bottom: 2rem;
+        }
+
+        .footer-section h3 {
+            color: #FFD700;
+            margin-bottom: 1rem;
+        }
+
+        .social-links {
+            display: flex;
+            justify-content: center;
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+
+        .social-links a {
+            color: white;
+            font-size: 1.5rem;
+            transition: color 0.3s ease;
+        }
+
+        .social-links a:hover {
+            color: #FFD700;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .nav-menu {
+                display: none;
+            }
+
+            .mobile-menu {
+                display: block;
+            }
+
+            .nav-container {
+                justify-content: space-between;
+            }
+
+            .nav-right {
+                gap: 1rem;
+            }
+
+            .cart-button-header {
+                padding: 8px 12px;
+                font-size: 0.85rem;
+            }
+
+            .hero-content h1 {
+                font-size: 2.5rem;
+            }
+
+            .hero-content p {
+                font-size: 1.1rem;
+            }
+
+            .about-content {
+                grid-template-columns: 1fr;
+                text-align: center;
+            }
+
+            .whatsapp-float {
+                bottom: 15px;
+                right: 15px;
+                padding: 12px 16px;
+            }
+        }
+
+        /* Page Transitions */
+        .page {
+            display: none;
+        }
+
+        .page.active {
+            display: block;
+        }
+
+        .fade-in {
+            animation: fadeIn 0.5s ease-in;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        /* Shopping Cart Styles */
+        .cart-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1rem;
+            border-bottom: 1px solid #DDD;
+        }
+
+        .cart-item-info {
+            flex: 1;
+        }
+
+        .cart-item-actions {
+            display: flex;
+            gap: 0.5rem;
+            align-items: center;
+        }
+
+        .qty-btn {
+            background: #8B4513;
+            color: white;
+            border: none;
+            width: 30px;
+            height: 30px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 1rem;
+        }
+
+        .qty-btn:hover {
+            background: #A0522D;
+        }
+
+        .remove-btn {
+            background: #DC3545;
+            color: white;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 0.9rem;
+        }
+
+        .remove-btn:hover {
+            background: #C82333;
+        }
+
+        .checkout-section {
+            background: white;
+            padding: 2rem;
+            border-radius: 15px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+            margin-bottom: 2rem;
+        }
+
+        .checkout-section h3 {
+            color: #8B4513;
+            margin-bottom: 1rem;
+            font-size: 1.3rem;
+        }
+
+        .radio-group {
+            margin: 1rem 0;
+        }
+
+        .radio-group label {
+            display: flex;
+            align-items: center;
+            margin-bottom: 0.5rem;
+            cursor: pointer;
+        }
+
+        .radio-group input[type="radio"] {
+            margin-right: 0.5rem;
+        }
+
+        .bank-info {
+            background: #F5F5DC;
+            padding: 1rem;
+            border-radius: 8px;
+            margin-top: 1rem;
+            font-size: 0.95rem;
+        }
+
+        .bank-info strong {
+            color: #8B4513;
+        }
+
+        .order-summary {
+            background: #F5F5DC;
+            padding: 1.5rem;
+            border-radius: 10px;
+            margin-top: 1rem;
+        }
+
+        .order-summary-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.5rem;
+        }
+
+        .order-summary-total {
+            display: flex;
+            justify-content: space-between;
+            font-weight: bold;
+            font-size: 1.2rem;
+            color: #8B4513;
+            border-top: 2px solid #8B4513;
+            padding-top: 0.5rem;
+            margin-top: 0.5rem;
+        }
+
+        .confirmation-card {
+            background: white;
+            padding: 2rem;
+            border-radius: 15px;
+            box-shadow: 0 5px 30px rgba(0,0,0,0.15);
+            text-align: center;
+            max-width: 500px;
+            margin: 2rem auto;
+        }
+
+        .confirmation-icon {
+            width: 80px;
+            height: 80px;
+            background: #28A745;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 1rem;
+            font-size: 2.5rem;
+            color: white;
+        }
+
+        .product-add-btn {
+            background: linear-gradient(135deg, #8B4513, #A0522D);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1rem;
+            margin-top: 1rem;
+            transition: transform 0.3s ease;
+        }
+
+        .product-add-btn:hover {
+            transform: translateY(-2px);
+        }
+
+        .price-tag {
+            color: #8B4513;
+            font-weight: bold;
+            font-size: 1.2rem;
+            margin-top: 0.5rem;
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <header class="header">
+        <div class="nav-container">
+            <a href="#" class="logo" onclick="showPage('inicio')">
+                <i class="fas fa-cookie-bite"></i>
+                Bocadillos by Pototo
+            </a>
+            <nav>
+                <ul class="nav-menu">
+                    <li><a href="#" onclick="showPage('inicio')">Inicio</a></li>
+                    <li><a href="#" onclick="showPage('nosotros')">Nosotros</a></li>
+                    <li><a href="#" onclick="showPage('productos')">Productos</a></li>
+                    <li><a href="#" onclick="showPage('pedidos')">Pedidos Mayoristas</a></li>
+                    <li><a href="#" onclick="showPage('pedidos-detalle')">Pedidos al Detalle</a></li>
+                    <li><a href="#" onclick="showPage('tienda')">Tienda Online</a></li>
+                    <li><a href="#" onclick="showPage('contacto')">Contacto</a></li>
+                </ul>
+                <button onclick="showCart()" style="background: linear-gradient(135deg, #FFD700, #FFA500); color: #8B4513; border: none; padding: 10px 20px; border-radius: 25px; cursor: pointer; font-weight: bold; position: relative; margin-left: 1rem; transition: transform 0.3s ease;">
+                    <i class="fas fa-shopping-cart"></i> Carrito
+                    <span id="cartCount" style="position: absolute; top: -8px; right: -8px; background: #DC3545; color: white; border-radius: 50%; width: 22px; height: 22px; display: none; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: bold;">0</span>
+                </button>
+                </ul>
+                <button class="mobile-menu">
+                    <i class="fas fa-bars"></i>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- WhatsApp Float Button -->
+    <a href="https://wa.me/18091234567?text=¡Hola! Me interesa conocer más sobre sus productos" class="whatsapp-float" target="_blank">
+        <i class="fab fa-whatsapp"></i> WhatsApp
+    </a>
+
+    <!-- Inicio Page -->
+    <div id="inicio" class="page active">
+        <!-- Hero Section -->
+        <section class="hero">
+            <div class="hero-content">
+                <h1>Tradicion y Sabor en Cada Bocado</h1>
+                <p>Productos artesanales de la mas alta calidad para tu hogar o negocio</p>
+                <a href="#" class="cta-button" onclick="showPage('productos')">Ver Catalogo</a>
+            </div>
+        </section>
+
+        <!-- Productos Destacados -->
+        <section class="section">
+            <h2 class="section-title">Nuestros Productos Mas Populares</h2>
+            <div class="products-grid">
+                <div class="product-card">
+                    <div class="product-image empanadas">
+                        <div style="position: absolute; top: 10px; left: 10px; background: rgba(255,255,255,0.9); padding: 5px 10px; border-radius: 15px; font-size: 0.8rem; color: #8B4513; font-weight: bold;">Empanadas Doradas</div>
+                    </div>
+                    <div class="product-info">
+                        <h3>Empanadas</h3>
+                        <p>Empanadas crujientes y doradas rellenas de pollo, carne, queso o camarones. Un clasico de la gastronomia dominicana.</p>
+                    </div>
+                </div>
+                <div class="product-card">
+                    <div class="product-image">
+                        <i class="fas fa-birthday-cake"></i>
+                    </div>
+                    <div class="product-info">
+                        <h3>Pastelitos</h3>
+                        <p>Deliciosos pastelitos tradicionales dominicanos. Suaves, esponjosos y perfectos para cualquier ocasion especial.</p>
+                    </div>
+                </div>
+                <div class="product-card">
+                    <div class="product-image">
+                        <i class="fas fa-hamburger"></i>
+                    </div>
+                    <div class="product-info">
+                        <h3>Violados</h3>
+                        <p>Tradicionales violados dominicanos rellenos de cerdo, pollo o queso. Perfectos para el desayuno o la merienda.</p>
+                    </div>
+                </div>
+                <div class="product-card">
+                    <div class="product-image quipes">
+                        <div style="position: absolute; top: 10px; left: 10px; background: rgba(255,255,255,0.9); padding: 5px 10px; border-radius: 15px; font-size: 0.8rem; color: #8B4513; font-weight: bold;">Quipes Tradicionales</div>
+                    </div>
+                    <div class="product-info">
+                        <h3>Quipes</h3>
+                        <p>Autenticos quipes dominicanos crujientes por fuera y suaves por dentro. Rellenos de carne molida y especias.</p>
+                    </div>
+                </div>
+                <div class="product-card">
+                    <div class="product-image">
+                        <i class="fas fa-bread-slice"></i>
+                    </div>
+                    <div class="product-info">
+                        <h3>Bollitos</h3>
+                        <p>Bollitos frescos y esponjosos, perfectos para acompanar cualquier comida o disfrutar como merienda.</p>
+                    </div>
+                </div>
+                <div class="product-card">
+                    <div class="product-image croquetas">
+                        <div style="position: absolute; top: 10px; left: 10px; background: rgba(255,255,255,0.9); padding: 5px 10px; border-radius: 15px; font-size: 0.8rem; color: #8B4513; font-weight: bold;">Croquetas Artesanales</div>
+                    </div>
+                    <div class="product-info">
+                        <h3>Croquetas</h3>
+                        <p>Croquetas doradas y crujientes rellenas de pollo, jamon o queso. Ideales para eventos y aperitivos.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- About Preview -->
+        <section class="section">
+            <div class="about">
+                <div class="about-content">
+                    <div class="about-text">
+                        <h3>Mas de 15 Anos de Tradicion</h3>
+                        <p>En Bocadillos by Pototo, combinamos recetas tradicionales con tecnicas modernas para crear productos de la mas alta calidad. Nuestro compromiso es brindar sabores autenticos que conecten con las tradiciones culinarias dominicanas.</p>
+                        <a href="#" class="cta-button" onclick="showPage('nosotros')" style="display: inline-block; margin-top: 1rem;">Conocenos Mas</a>
+                    </div>
+                    <div class="about-image">
+                        <i class="fas fa-industry"></i>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Contact CTA -->
+        <section class="section" style="text-align: center; background: #F5F5DC; margin: 2rem 0; padding: 3rem; border-radius: 15px;">
+            <h2 style="color: #8B4513; margin-bottom: 1rem;">Listo para hacer tu pedido?</h2>
+            <p style="margin-bottom: 2rem; font-size: 1.1rem;">Contacta con nosotros y descubre por que somos la eleccion preferida de distribuidores y consumidores.</p>
+            <div style="display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap;">
+                <a href="https://wa.me/18091234567" target="_blank" class="cta-button">
+                    <i class="fab fa-whatsapp"></i> WhatsApp
+                </a>
+                <a href="#" class="cta-button" onclick="showPage('pedidos')">
+                    <i class="fas fa-shopping-cart"></i> Formulario de Pedido
+                </a>
+            </div>
+        </section>
+    </div>
+
+    <!-- Nosotros Page -->
+    <div id="nosotros" class="page">
+        <section class="section" style="margin-top: 100px;">
+            <h2 class="section-title">Nuestra Historia</h2>
+            <div class="about">
+                <div class="about-content">
+                    <div class="about-text">
+                        <h3>Una Tradicion Familiar</h3>
+                        <p>Bocadillos by Pototo nacio del sueno de una familia dominicana de compartir los sabores tradicionales de nuestra tierra. Comenzamos en 2008 como un pequeno negocio casero y hemos crecido hasta convertirnos en una fabrica reconocida por la calidad y autenticidad de nuestros productos.</p>
+                        <br>
+                        <p>Cada bocadillo y pastelito que producimos lleva consigo el amor por nuestras tradiciones culinarias y el compromiso de ofrecer productos frescos, deliciosos y de la mas alta calidad.</p>
+                    </div>
+                    <div class="about-image">
+                        <i class="fas fa-heart"></i>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="section">
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 2rem;">
+                <div style="background: white; padding: 2rem; border-radius: 15px; box-shadow: 0 5px 20px rgba(0,0,0,0.1); text-align: center;">
+                    <i class="fas fa-bullseye" style="font-size: 3rem; color: #FFD700; margin-bottom: 1rem;"></i>
+                    <h3 style="color: #8B4513; margin-bottom: 1rem;">Mision</h3>
+                    <p>Elaborar productos de pasteleria artesanal de la mas alta calidad, preservando las tradiciones culinarias dominicanas mientras satisfacemos las necesidades de nuestros clientes B2B y B2C.</p>
+                </div>
+                <div style="background: white; padding: 2rem; border-radius: 15px; box-shadow: 0 5px 20px rgba(0,0,0,0.1); text-align: center;">
+                    <i class="fas fa-eye" style="font-size: 3rem; color: #FFD700; margin-bottom: 1rem;"></i>
+                    <h3 style="color: #8B4513; margin-bottom: 1rem;">Vision</h3>
+                    <p>Ser la empresa lider en productos de pasteleria artesanal en Republica Dominicana, reconocida por nuestra calidad, innovacion y compromiso con la tradicion culinaria nacional.</p>
+                </div>
+                <div style="background: white; padding: 2rem; border-radius: 15px; box-shadow: 0 5px 20px rgba(0,0,0,0.1); text-align: center;">
+                    <i class="fas fa-gem" style="font-size: 3rem; color: #FFD700; margin-bottom: 1rem;"></i>
+                    <h3 style="color: #8B4513; margin-bottom: 1rem;">Valores</h3>
+                    <p>Calidad, tradicion, innovacion, compromiso con el cliente, responsabilidad social y respeto por nuestras raices culturales son los pilares que guian nuestro trabajo diario.</p>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <!-- Productos Page -->
+    <div id="productos" class="page">
+        <section class="section" style="margin-top: 100px;">
+            <h2 class="section-title">Nuestro Catálogo</h2>
+            
+            <!-- Filter Buttons -->
+            <div style="text-align: center; margin-bottom: 3rem;">
+                <button class="filter-btn active" onclick="filterProducts('all')">Todos</button>
+                <button class="filter-btn" onclick="filterProducts('bocadillos')">Bocadillos</button>
+                <button class="filter-btn" onclick="filterProducts('pastelitos')">Pastelitos</button>
+                <button class="filter-btn" onclick="filterProducts('dulces')">Dulces</button>
+                <button class="filter-btn" onclick="filterProducts('mayorista')">Empaques Mayorista</button>
+            </div>
+
+            <!-- Products Grid -->
+            <div class="products-grid">
+                <div class="product-card" data-category="bocadillos">
+                    <div class="product-image">
+                        <i class="fas fa-bread-slice"></i>
+                    </div>
+                    <div class="product-info">
+                        <h3>Bocadillo Tradicional</h3>
+                        <p>Bocadillo clásico con relleno de queso. Presentación: Individual y paquete x6 unidades.</p>
+                    </div>
+                </div>
+                <div class="product-card" data-category="bocadillos">
+                    <div class="product-image">
+                        <i class="fas fa-hamburger"></i>
+                    </div>
+                    <div class="product-info">
+                        <h3>Bocadillo de Pollo</h3>
+                        <p>Delicioso bocadillo relleno de pollo desmenuzado con especias. Presentación: Individual y paquete x4 unidades.</p>
+                    </div>
+                </div>
+                <div class="product-card" data-category="pastelitos">
+                    <div class="product-image">
+                        <i class="fas fa-birthday-cake"></i>
+                    </div>
+                    <div class="product-info">
+                        <h3>Pastelito de Vainilla</h3>
+                        <p>Suave pastelito de vainilla con cobertura de chocolate. Ideal para eventos y celebraciones.</p>
+                    </div>
+                </div>
+                <div class="product-card" data-category="pastelitos">
+                    <div class="product-image">
+                        <i class="fas fa-cake-candles"></i>
+                    </div>
+                    <div class="product-info">
+                        <h3>Pastelito de Chocolate</h3>
+                        <p>Rico pastelito de chocolate con relleno cremoso. Presentación: Individual y bandeja x12 unidades.</p>
+                    </div>
+                </div>
+                <div class="product-card" data-category="dulces">
+                    <div class="product-image">
+                        <i class="fas fa-cookie"></i>
+                    </div>
+                    <div class="product-info">
+                        <h3>Galletas de Avena</h3>
+                        <p>Galletas artesanales de avena con pasas. Perfectas para acompañar el café.</p>
+                    </div>
+                </div>
+                <div class="product-card" data-category="dulces">
+                    <div class="product-image">
+                        <i class="fas fa-candy-cane"></i>
+                    </div>
+                    <div class="product-info">
+                        <h3>Dulces Tradicionales</h3>
+                        <p>Variedad de dulces dominicanos: cocadas, majarete, y dulce de leche artesanal.</p>
+                    </div>
+                </div>
+                <div class="product-card" data-category="mayorista">
+                    <div class="product-image">
+                        <i class="fas fa-boxes"></i>
+                    </div>
+                    <div class="product-info">
+                        <h3>Caja Mayorista - Bocadillos</h3>
+                        <p>Caja con 48 bocadillos variados. Ideal para supermercados y distribuidores.</p>
+                    </div>
+                </div>
+                <div class="product-card" data-category="mayorista">
+                    <div class="product-image">
+                        <i class="fas fa-box-open"></i>
+                    </div>
+                    <div class="product-info">
+                        <h3>Bandeja Mayorista - Pastelitos</h3>
+                        <p>Bandeja con 24 pastelitos surtidos. Perfecta para cafeterías y eventos.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Download Catalog -->
+            <div style="text-align: center; margin-top: 3rem;">
+                <a href="#" class="cta-button" onclick="downloadCatalog()">
+                    <i class="fas fa-download"></i> Descargar Catálogo PDF
+                </a>
+            </div>
+        </section>
+    </div>
+
+    <!-- Pedidos Page -->
+    <div id="pedidos" class="page">
+        <section class="section" style="margin-top: 100px;">
+            <h2 class="section-title">Realizar Pedido Mayorista</h2>
+            
+            <div style="text-align: center; margin-bottom: 3rem;">
+                <p style="font-size: 1.2rem; color: #666; max-width: 600px; margin: 0 auto;">
+                    Eres distribuidor, supermercado o cafeteria? Completa el formulario y nos pondremos en contacto contigo para coordinar tu pedido mayorista.
+                </p>
+                <p style="margin-top: 1rem; color: #8B4513;">
+                    <strong>Para pedidos individuales, visita nuestra <a href="#" onclick="showPage('tienda')" style="color: #FFD700; text-decoration: underline;">Tienda Online</a></strong>
+                </p>
+            </div>
+
+            <div class="contact-form">
+                <form id="pedidosForm">
+                    <div class="form-group">
+                        <label for="empresa">Nombre de la Empresa/Negocio</label>
+                        <input type="text" id="empresa" name="empresa" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="contacto">Nombre de Contacto</label>
+                        <input type="text" id="contacto" name="contacto" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="telefono">Teléfono</label>
+                        <input type="tel" id="telefono" name="telefono" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="email">Correo Electrónico</label>
+                        <input type="email" id="email" name="email" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="tipo">Tipo de Cliente</label>
+                        <select id="tipo" name="tipo" required>
+                            <option value="">Seleccione una opción</option>
+                            <option value="supermercado">Supermercado</option>
+                            <option value="colmado">Colmado</option>
+                            <option value="cafeteria">Cafetería</option>
+                            <option value="distribuidor">Distribuidor</option>
+                            <option value="eventos">Organizador de Eventos</option>
+                            <option value="otro">Otro</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="productos">Productos de Interés</label>
+                        <textarea id="productos" name="productos" rows="4" placeholder="Especifique qué productos necesita y cantidades estimadas..." required></textarea>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="comentarios">Comentarios Adicionales</label>
+                        <textarea id="comentarios" name="comentarios" rows="3"></textarea>
+                    </div>
+                    
+                    <button type="submit" class="submit-button">
+                        <i class="fas fa-paper-plane"></i> Enviar Solicitud
+                    </button>
+                </form>
+            </div>
+        </section>
+    </div>
+
+    <!-- Pedidos al Detalle Page -->
+    <div id="pedidos-detalle" class="page">
+        <section class="section" style="margin-top: 100px;">
+            <h2 class="section-title">Pedidos al Detalle</h2>
+            
+            <div style="text-align: center; margin-bottom: 3rem;">
+                <p style="font-size: 1.2rem; color: #666; max-width: 600px; margin: 0 auto;">
+                    Seleccione la cantidad que desea de cada producto (1-10 unidades)
+                </p>
+            </div>
+
+            <div class="contact-form" style="max-width: 900px;">
+                <form id="pedidosDetalleForm">
+                    <h3 style="color: #8B4513; margin-bottom: 1.5rem;">Información del Cliente</h3>
+                    
+                    <div class="form-group">
+                        <label for="detalleNombre">Nombre Completo</label>
+                        <input type="text" id="detalleNombre" name="nombre" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="detalleTelefono">Teléfono</label>
+                        <input type="tel" id="detalleTelefono" name="telefono" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="detalleEmail">Correo Electrónico (opcional)</label>
+                        <input type="email" id="detalleEmail" name="email">
+                    </div>
+
+                    <h3 style="color: #8B4513; margin: 2rem 0 1.5rem;">Seleccione sus Productos</h3>
+
+                    <div style="background: #F5F5DC; padding: 1.5rem; border-radius: 10px; margin-bottom: 1rem;">
+                        <h4 style="color: #8B4513; margin-bottom: 1rem;">EMPANADAS</h4>
+                        
+                        <div class="form-group">
+                            <label>10001 - Empanadas de Pollo (RD$ 50.00 c/u)</label>
+                            <select name="qty_10001" onchange="calculateRetailTotal()">
+                                <option value="0">0</option>
+                                <option value="1">1</option>
+                                <option value="2">2</option>
+                                <option value="3">3</option>
+                                <option value="4">4</option>
+                                <option value="5">5</option>
+                                <option value="6">6</option>
+                                <option value="7">7</option>
+                                <option value="8">8</option>
+                                <option value="9">9</option>
+                                <option value="10">10</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label>10002 - Empanadas de Pollo y Queso (RD$ 50.00 c/u)</label>
+                            <select name="qty_10002" onchange="calculateRetailTotal()">
+                                <option value="0">0</option>
+                                <option value="1">1</option>
+                                <option value="2">2</option>
+                                <option value="3">3</option>
+                                <option value="4">4</option>
+                                <option value="5">5</option>
+                                <option value="6">6</option>
+                                <option value="7">7</option>
+                                <option value="8">8</option>
+                                <option value="9">9</option>
+                                <option value="10">10</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label>10003 - Empanadas de Queso (RD$ 40.00 c/u)</label>
+                            <select name="qty_10003" onchange="calculateRetailTotal()">
+                                <option value="0">0</option>
+                                <option value="1">1</option>
+                                <option value="2">2</option>
+                                <option value="3">3</option>
+                                <option value="4">4</option>
+                                <option value="5">5</option>
+                                <option value="6">6</option>
+                                <option value="7">7</option>
+                                <option value="8">8</option>
+                                <option value="9">9</option>
+                                <option value="10">10</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label>10004 - Empanadas de Jamón y Queso (RD$ 40.00 c/u)</label>
+                            <select name="qty_10004" onchange="calculateRetailTotal()">
+                                <option value="0">0</option>
+                                <option value="1">1</option>
+                                <option value="2">2</option>
+                                <option value="3">3</option>
+                                <option value="4">4</option>
+                                <option value="5">5</option>
+                                <option value="6">6</option>
+                                <option value="7">7</option>
+                                <option value="8">8</option>
+                                <option value="9">9</option>
+                                <option value="10">10</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label>10005 - Empanadas de Queso Blanco (RD$ 40.00 c/u)</label>
+                            <select name="qty_10005" onchange="calculateRetailTotal()">
+                                <option value="0">0</option>
+                                <option value="1">1</option>
+                                <option value="2">2</option>
+                                <option value="3">3</option>
+                                <option value="4">4</option>
+                                <option value="5">5</option>
+                                <option value="6">6</option>
+                                <option value="7">7</option>
+                                <option value="8">8</option>
+                                <option value="9">9</option>
+                                <option value="10">10</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label>10006 - Empanadas de Carne Molida (RD$ 50.00 c/u)</label>
+                            <select name="qty_10006" onchange="calculateRetailTotal()">
+                                <option value="0">0</option>
+                                <option value="1">1</option>
+                                <option value="2">2</option>
+                                <option value="3">3</option>
+                                <option value="4">4</option>
+                                <option value="5">5</option>
+                                <option value="6">6</option>
+                                <option value="7">7</option>
+                                <option value="8">8</option>
+                                <option value="9">9</option>
+                                <option value="10">10</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label>10007 - Empanadas de Salsa Pizza (RD$ 40.00 c/u)</label>
+                            <select name="qty_10007" onchange="calculateRetailTotal()">
+                                <option value="0">0</option>
+                                <option value="1">1</option>
+                                <option value="2">2</option>
+                                <option value="3">3</option>
+                                <option value="4">4</option>
+                                <option value="5">5</option>
+                                <option value="6">6</option>
+                                <option value="7">7</option>
+                                <option value="8">8</option>
+                                <option value="9">9</option>
+                                <option value="10">10</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label>10008 - Empanadas de Doble Queso (RD$ 40.00 c/u)</label>
+                            <select name="qty_10008" onchange="calculateRetailTotal()">
+                                <option value="0">0</option>
+                                <option value="1">1</option>
+                                <option value="2">2</option>
+                                <option value="3">3</option>
+                                <option value="4">4</option>
+                                <option value="5">5</option>
+                                <option value="6">6</option>
+                                <option value="7">7</option>
+                                <option value="8">8</option>
+                                <option value="9">9</option>
+                                <option value="10">10</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label>10009 - Empanadas de Lambí (RD$ 100.00 c/u)</label>
+                            <select name="qty_10009" onchange="calculateRetailTotal()">
+                                <option value="0">0</option>
+                                <option value="1">1</option>
+                                <option value="2">2</option>
+                                <option value="3">3</option>
+                                <option value="4">4</option>
+                                <option value="5">5</option>
+                                <option value="6">6</option>
+                                <option value="7">7</option>
+                                <option value="8">8</option>
+                                <option value="9">9</option>
+                                <option value="10">10</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label>10010 - Empanadas de Camarones (RD$ 100.00 c/u)</label>
+                            <select name="qty_10010" onchange="calculateRetailTotal()">
+                                <option value="0">0</option>
+                                <option value="1">1</option>
+                                <option value="2">2</option>
+                                <option value="3">3</option>
+                                <option value="4">4</option>
+                                <option value="5">5</option>
+                                <option value="6">6</option>
+                                <option value="7">7</option>
+                                <option value="8">8</option>
+                                <option value="9">9</option>
+                                <option value="10">10</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div style="background: #F5F5DC; padding: 1.5rem; border-radius: 10px; margin-bottom: 1rem;">
+                        <h4 style="color: #8B4513; margin-bottom: 1rem;">PASTELITOS</h4>
+                        
+                        <div class="form-group">
+                            <label>10011 - Pastelitos de Pollo (RD$ 35.00 c/u)</label>
+                            <select name="qty_10011" onchange="calculateRetailTotal()">
+                                <option value="0">0</option>
+                                <option value="1">1</option>
+                                <option value="2">2</option>
+                                <option value="3">3</option>
+                                <option value="4">4</option>
+                                <option value="5">5</option>
+                                <option value="6">6</option>
+                                <option value="7">7</option>
+                                <option value="8">8</option>
+                                <option value="9">9</option>
+                                <option value="10">10</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label>10012 - Pastelitos de Jamón y Queso (RD$ 35.00 c/u)</label>
+                            <select name="qty_10012" onchange="calculateRetailTotal()">
+                                <option value="0">0</option>
+                                <option value="1">1</option>
+                                <option value="2">2</option>
+                                <option value="3">3</option>
+                                <option value="4">4</option>
+                                <option value="5">5</option>
+                                <option value="6">6</option>
+                                <option value="7">7</option>
+                                <option value="8">8</option>
+                                <option value="9">9</option>
+                                <option value="10">10</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label>10013 - Pastelitos de Carne Molida (RD$ 35.00 c/u)</label>
+                            <select name="qty_10013" onchange="calculateRetailTotal()">
+                                <option value="0">0</option>
+                                <option value="1">1</option>
+                                <option value="2">2</option>
+                                <option value="3">3</option>
+                                <option value="4">4</option>
+                                <option value="5">5</option>
+                                <option value="6">6</option>
+                                <option value="7">7</option>
+                                <option value="8">8</option>
+                                <option value="9">9</option>
+                                <option value="10">10</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label>10014 - Pastelitos de Ricotta y Albahaca (RD$ 35.00 c/u)</label>
+                            <select name="qty_10014" onchange="calculateRetailTotal()">
+                                <option value="0">0</option>
+                                <option value="1">1</option>
+                                <option value="2">2</option>
+                                <option value="3">3</option>
+                                <option value="4">4</option>
+                                <option value="5">5</option>
+                                <option value="6">6</option>
+                                <option value="7">7</option>
+                                <option value="8">8</option>
+                                <option value="9">9</option>
+                                <option value="10">10</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div style="background: #F5F5DC; padding: 1.5rem; border-radius: 10px; margin-bottom: 1rem;">
+                        <h4 style="color: #8B4513; margin-bottom: 1rem;">OTROS PRODUCTOS</h4>
+                        
+                        <div class="form-group">
+                            <label>10015 - Bollitos de Yuca (RD$ 40.00 c/u)</label>
+                            <select name="qty_10015" onchange="calculateRetailTotal()">
+                                <option value="0">0</option>
+                                <option value="1">1</option>
+                                <option value="2">2</option>
+                                <option value="3">3</option>
+                                <option value="4">4</option>
+                                <option value="5">5</option>
+                                <option value="6">6</option>
+                                <option value="7">7</option>
+                                <option value="8">8</option>
+                                <option value="9">9</option>
+                                <option value="10">10</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label>10016 - Quipes (RD$ 40.00 c/u)</label>
+                            <select name="qty_10016" onchange="calculateRetailTotal()">
+                                <option value="0">0</option>
+                                <option value="1">1</option>
+                                <option value="2">2</option>
+                                <option value="3">3</option>
+                                <option value="4">4</option>
+                                <option value="5">5</option>
+                                <option value="6">6</option>
+                                <option value="7">7</option>
+                                <option value="8">8</option>
+                                <option value="9">9</option>
+                                <option value="10">10</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label>10017 - Croquetas de Pollo (RD$ 40.00 c/u)</label>
+                            <select name="qty_10017" onchange="calculateRetailTotal()">
+                                <option value="0">0</option>
+                                <option value="1">1</option>
+                                <option value="2">2</option>
+                                <option value="3">3</option>
+                                <option value="4">4</option>
+                                <option value="5">5</option>
+                                <option value="6">6</option>
+                                <option value="7">7</option>
+                                <option value="8">8</option>
+                                <option value="9">9</option>
+                                <option value="10">10</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label>10018 - Violados (RD$ 40.00 c/u)</label>
+                            <select name="qty_10018" onchange="calculateRetailTotal()">
+                                <option value="0">0</option>
+                                <option value="1">1</option>
+                                <option value="2">2</option>
+                                <option value="3">3</option>
+                                <option value="4">4</option>
+                                <option value="5">5</option>
+                                <option value="6">6</option>
+                                <option value="7">7</option>
+                                <option value="8">8</option>
+                                <option value="9">9</option>
+                                <option value="10">10</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div style="background: #F5F5DC; padding: 1.5rem; border-radius: 10px; margin-bottom: 1rem;">
+                        <h4 style="color: #8B4513; margin-bottom: 1rem;">BEBIDAS</h4>
+                        
+                        <div class="form-group">
+                            <label>10019 - Jugos Naturales (RD$ 50.00 c/u)</label>
+                            <select name="qty_10019" onchange="calculateRetailTotal()">
+                                <option value="0">0</option>
+                                <option value="1">1</option>
+                                <option value="2">2</option>
+                                <option value="3">3</option>
+                                <option value="4">4</option>
+                                <option value="5">5</option>
+                                <option value="6">6</option>
+                                <option value="7">7</option>
+                                <option value="8">8</option>
+                                <option value="9">9</option>
+                                <option value="10">10</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label>10020 - Refrescos (RD$ 30.00 c/u)</label>
+                            <select name="qty_10020" onchange="calculateRetailTotal()">
+                                <option value="0">0</option>
+                                <option value="1">1</option>
+                                <option value="2">2</option>
+                                <option value="3">3</option>
+                                <option value="4">4</option>
+                                <option value="5">5</option>
+                                <option value="6">6</option>
+                                <option value="7">7</option>
+                                <option value="8">8</option>
+                                <option value="9">9</option>
+                                <option value="10">10</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label>10021 - Coca Cola (RD$ 35.00 c/u)</label>
+                            <select name="qty_10021" onchange="calculateRetailTotal()">
+                                <option value="0">0</option>
+                                <option value="1">1</option>
+                                <option value="2">2</option>
+                                <option value="3">3</option>
+                                <option value="4">4</option>
+                                <option value="5">5</option>
+                                <option value="6">6</option>
+                                <option value="7">7</option>
+                                <option value="8">8</option>
+                                <option value="9">9</option>
+                                <option value="10">10</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label>10022 - Jugo Linda de Pera (RD$ 45.00 c/u)</label>
+                            <select name="qty_10022" onchange="calculateRetailTotal()">
+                                <option value="0">0</option>
+                                <option value="1">1</option>
+                                <option value="2">2</option>
+                                <option value="3">3</option>
+                                <option value="4">4</option>
+                                <option value="5">5</option>
+                                <option value="6">6</option>
+                                <option value="7">7</option>
+                                <option value="8">8</option>
+                                <option value="9">9</option>
+                                <option value="10">10</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div style="background: #F5F5DC; padding: 1.5rem; border-radius: 10px; margin-bottom: 1rem;">
+                        <h4 style="color: #8B4513; margin-bottom: 1rem;">BOCADILLOS</h4>
+                        
+                        <div class="form-group">
+                            <label>10023 - Pastelitos de Bocadillos (RD$ 20.00 c/u)</label>
+                            <select name="qty_10023" onchange="calculateRetailTotal()">
+                                <option value="0">0</option>
+                                <option value="1">1</option>
+                                <option value="2">2</option>
+                                <option value="3">3</option>
+                                <option value="4">4</option>
+                                <option value="5">5</option>
+                                <option value="6">6</option>
+                                <option value="7">7</option>
+                                <option value="8">8</option>
+                                <option value="9">9</option>
+                                <option value="10">10</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label>10024 - Quipes de Bocadillos (RD$ 20.00 c/u)</label>
+                            <select name="qty_10024" onchange="calculateRetailTotal()">
+                                <option value="0">0</option>
+                                <option value="1">1</option>
+                                <option value="2">2</option>
+                                <option value="3">3</option>
+                                <option value="4">4</option>
+                                <option value="5">5</option>
+                                <option value="6">6</option>
+                                <option value="7">7</option>
+                                <option value="8">8</option>
+                                <option value="9">9</option>
+                                <option value="10">10</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label>10024 - Bollitos de Bocadillos (RD$ 20.00 c/u)</label>
+                            <select name="qty_10024b" onchange="calculateRetailTotal()">
+                                <option value="0">0</option>
+                                <option value="1">1</option>
+                                <option value="2">2</option>
+                                <option value="3">3</option>
+                                <option value="4">4</option>
+                                <option value="5">5</option>
+                                <option value="6">6</option>
+                                <option value="7">7</option>
+                                <option value="8">8</option>
+                                <option value="9">9</option>
+                                <option value="10">10</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label>10025 - Croquetas de Bocadillos (RD$ 20.00 c/u)</label>
+                            <select name="qty_10025" onchange="calculateRetailTotal()">
+                                <option value="0">0</option>
+                                <option value="1">1</option>
+                                <option value="2">2</option>
+                                <option value="3">3</option>
+                                <option value="4">4</option>
+                                <option value="5">5</option>
+                                <option value="6">6</option>
+                                <option value="7">7</option>
+                                <option value="8">8</option>
+                                <option value="9">9</option>
+                                <option value="10">10</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label>10026 - Sandwichitos Bocadillos (RD$ 30.00 c/u)</label>
+                            <select name="qty_10026" onchange="calculateRetailTotal()">
+                                <option value="0">0</option>
+                                <option value="1">1</option>
+                                <option value="2">2</option>
+                                <option value="3">3</option>
+                                <option value="4">4</option>
+                                <option value="5">5</option>
+                                <option value="6">6</option>
+                                <option value="7">7</option>
+                                <option value="8">8</option>
+                                <option value="9">9</option>
+                                <option value="10">10</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label>10027 - Albondiguitas Bocadillos (RD$ 30.00 c/u)</label>
+                            <select name="qty_10027" onchange="calculateRetailTotal()">
+                                <option value="0">0</option>
+                                <option value="1">1</option>
+                                <option value="2">2</option>
+                                <option value="3">3</option>
+                                <option value="4">4</option>
+                                <option value="5">5</option>
+                                <option value="6">6</option>
+                                <option value="7">7</option>
+                                <option value="8">8</option>
+                                <option value="9">9</option>
+                                <option value="10">10</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div style="background: #F5F5DC; padding: 1.5rem; border-radius: 10px; margin-bottom: 1rem;">
+                        <h4 style="color: #8B4513; margin-bottom: 1rem;">CAFÉ</h4>
+                        
+                        <div class="form-group">
+                            <label>10028 - Café Negro (RD$ 20.00 c/u)</label>
+                            <select name="qty_10028" onchange="calculateRetailTotal()">
+                                <option value="0">0</option>
+                                <option value="1">1</option>
+                                <option value="2">2</option>
+                                <option value="3">3</option>
+                                <option value="4">4</option>
+                                <option value="5">5</option>
+                                <option value="6">6</option>
+                                <option value="7">7</option>
+                                <option value="8">8</option>
+                                <option value="9">9</option>
+                                <option value="10">10</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label>10029 - Café con Crema (RD$ 30.00 c/u)</label>
+                            <select name="qty_10029" onchange="calculateRetailTotal()">
+                                <option value="0">0</option>
+                                <option value="1">1</option>
+                                <option value="2">2</option>
+                                <option value="3">3</option>
+                                <option value="4">4</option>
+                                <option value="5">5</option>
+                                <option value="6">6</option>
+                                <option value="7">7</option>
+                                <option value="8">8</option>
+                                <option value="9">9</option>
+                                <option value="10">10</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="order-summary" style="margin: 2rem 0;">
+                        <h3 style="color: #8B4513; margin-bottom: 1rem;">Total del Pedido</h3>
+                        <div id="retailTotal" style="font-size: 1.5rem; font-weight: bold; color: #8B4513;">
+                            RD$ 0.00
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="detalleComentarios">Comentarios Adicionales</label>
+                        <textarea id="detalleComentarios" name="comentarios" rows="3" placeholder="Instrucciones especiales, preferencias, etc."></textarea>
+                    </div>
+                    
+                    <button type="submit" class="submit-button">
+                        Enviar Pedido
+                    </button>
+                </form>
+            </div>
+        </section>
+    </div>
+
+    <!-- Tienda Online Page -->
+    <div id="tienda" class="page">
+        <section class="section" style="margin-top: 100px;">
+            <h2 class="section-title">Tienda Online</h2>
+            
+            <div class="products-grid">
+                <div class="product-card">
+                    <div class="product-image empanadas">
+                        <div style="position: absolute; top: 10px; left: 10px; background: rgba(255,255,255,0.9); padding: 5px 10px; border-radius: 15px; font-size: 0.8rem; color: #8B4513; font-weight: bold;">Empanadas Doradas</div>
+                    </div>
+                    <div class="product-info">
+                        <h3>Empanadas (6 unidades)</h3>
+                        <p>Empanadas crujientes y doradas con tu relleno favorito.</p>
+                        <div class="price-tag">RD$ 180.00</div>
+                        <button class="product-add-btn" onclick="addToCart('Empanadas (6 unidades)', 180)">
+                            <i class="fas fa-cart-plus"></i> Agregar al Carrito
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="product-card">
+                    <div class="product-image">
+                        <i class="fas fa-birthday-cake"></i>
+                    </div>
+                    <div class="product-info">
+                        <h3>Pastelitos (12 unidades)</h3>
+                        <p>Pastelitos tradicionales dominicanos variados.</p>
+                        <div class="price-tag">RD$ 360.00</div>
+                        <button class="product-add-btn" onclick="addToCart('Pastelitos (12 unidades)', 360)">
+                            <i class="fas fa-cart-plus"></i> Agregar al Carrito
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="product-card">
+                    <div class="product-image">
+                        <i class="fas fa-hamburger"></i>
+                    </div>
+                    <div class="product-info">
+                        <h3>Violados (4 unidades)</h3>
+                        <p>Violados rellenos de cerdo, pollo o queso.</p>
+                        <div class="price-tag">RD$ 200.00</div>
+                        <button class="product-add-btn" onclick="addToCart('Violados (4 unidades)', 200)">
+                            <i class="fas fa-cart-plus"></i> Agregar al Carrito
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="product-card">
+                    <div class="product-image quipes">
+                        <div style="position: absolute; top: 10px; left: 10px; background: rgba(255,255,255,0.9); padding: 5px 10px; border-radius: 15px; font-size: 0.8rem; color: #8B4513; font-weight: bold;">Quipes Tradicionales</div>
+                    </div>
+                    <div class="product-info">
+                        <h3>Quipes (8 unidades)</h3>
+                        <p>Quipes dominicanos crujientes rellenos de carne.</p>
+                        <div class="price-tag">RD$ 240.00</div>
+                        <button class="product-add-btn" onclick="addToCart('Quipes (8 unidades)', 240)">
+                            <i class="fas fa-cart-plus"></i> Agregar al Carrito
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="product-card">
+                    <div class="product-image">
+                        <i class="fas fa-bread-slice"></i>
+                    </div>
+                    <div class="product-info">
+                        <h3>Bollitos (10 unidades)</h3>
+                        <p>Bollitos frescos y esponjosos recién horneados.</p>
+                        <div class="price-tag">RD$ 150.00</div>
+                        <button class="product-add-btn" onclick="addToCart('Bollitos (10 unidades)', 150)">
+                            <i class="fas fa-cart-plus"></i> Agregar al Carrito
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="product-card">
+                    <div class="product-image croquetas">
+                        <div style="position: absolute; top: 10px; left: 10px; background: rgba(255,255,255,0.9); padding: 5px 10px; border-radius: 15px; font-size: 0.8rem; color: #8B4513; font-weight: bold;">Croquetas Artesanales</div>
+                    </div>
+                    <div class="product-info">
+                        <h3>Croquetas (10 unidades)</h3>
+                        <p>Croquetas doradas de pollo, jamón o queso.</p>
+                        <div class="price-tag">RD$ 300.00</div>
+                        <button class="product-add-btn" onclick="addToCart('Croquetas (10 unidades)', 300)">
+                            <i class="fas fa-cart-plus"></i> Agregar al Carrito
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <!-- Cart Page -->
+    <div id="cart" class="page">
+        <section class="section" style="margin-top: 100px;">
+            <h2 class="section-title">Carrito de Compras</h2>
+            
+            <div style="max-width: 800px; margin: 0 auto;">
+                <div class="checkout-section">
+                    <div id="cartItems"></div>
+                    <div class="order-summary" id="cartSummary"></div>
+                    <div style="text-align: center; margin-top: 2rem;">
+                        <button class="cta-button" onclick="showPage('tienda')" style="margin-right: 1rem; background: #999;">
+                            <i class="fas fa-arrow-left"></i> Seguir Comprando
+                        </button>
+                        <button class="cta-button" onclick="proceedToCheckout()">
+                            Proceder al Pago <i class="fas fa-arrow-right"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <!-- Checkout Page -->
+    <div id="checkout" class="page">
+        <section class="section" style="margin-top: 100px;">
+            <h2 class="section-title">Finalizar Compra</h2>
+            
+            <div style="max-width: 1000px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 2rem;">
+                <div>
+                    <div class="checkout-section">
+                        <h3><i class="fas fa-user"></i> Información de Contacto</h3>
+                        <form id="checkoutForm">
+                            <div class="form-group">
+                                <label for="checkoutName">Nombre Completo</label>
+                                <input type="text" id="checkoutName" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="checkoutEmail">Email</label>
+                                <input type="email" id="checkoutEmail" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="checkoutPhone">Teléfono</label>
+                                <input type="tel" id="checkoutPhone" required>
+                            </div>
+                        </form>
+                    </div>
+                    
+                    <div class="checkout-section">
+                        <h3><i class="fas fa-truck"></i> Opciones de Entrega</h3>
+                        <div class="radio-group">
+                            <label>
+                                <input type="radio" name="delivery" value="pickup" checked>
+                                Recoger en Tienda
+                            </label>
+                            <label>
+                                <input type="radio" name="delivery" value="delivery">
+                                Entrega a Domicilio (+RD$ 100)
+                            </label>
+                        </div>
+                    </div>
+                    
+                    <div class="checkout-section">
+                        <h3><i class="fas fa-credit-card"></i> Método de Pago</h3>
+                        <div class="radio-group">
+                            <label>
+                                <input type="radio" name="payment" value="transfer" checked onchange="togglePaymentInfo()">
+                                Transferencia Bancaria
+                            </label>
+                            <label>
+                                <input type="radio" name="payment" value="pickup" onchange="togglePaymentInfo()">
+                                Pagar al Recoger
+                            </label>
+                        </div>
+                        <div class="bank-info" id="bankTransferInfo">
+                            <strong>Transferencia Bancaria</strong><br>
+                            Banco: Banco Popular Dominicano<br>
+                            Cuenta: Panadería Santo Este<br>
+                            Número de Cuenta: 123-456-789<br><br>
+                            <em>Use su Order ID como referencia de transferencia</em>
+                        </div>
+                        <div class="bank-info" id="pickupPaymentInfo" style="display: none;">
+                            <strong>Pago al Recoger</strong><br>
+                            Puede pagar en efectivo o con tarjeta cuando recoja su pedido en nuestra tienda.<br><br>
+                            <em>Aceptamos: Efectivo, Tarjetas de Débito/Crédito</em>
+                        </div>
+                        <div class="form-group" id="receiptUploadGroup" style="margin-top: 1rem;">
+                            <label for="receiptUpload">Subir Comprobante de Transferencia (opcional)</label>
+                            <input type="file" id="receiptUpload" accept="image/*,.pdf">
+                        </div>
+                    </div>
+                    
+                    <button class="submit-button" style="width: 100%;" onclick="placeOrder()">
+                        <i class="fas fa-check"></i> Realizar Pedido
+                    </button>
+                </div>
+                
+                <div>
+                    <div class="checkout-section">
+                        <h3><i class="fas fa-receipt"></i> Resumen del Pedido</h3>
+                        <div id="checkoutSummary"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <!-- Order Confirmation Page -->
+    <div id="confirmation" class="page">
+        <section class="section" style="margin-top: 100px;">
+            <div class="confirmation-card">
+                <div class="confirmation-icon">
+                    <i class="fas fa-check"></i>
+                </div>
+                <h2 style="color: #8B4513; margin-bottom: 1rem;">¡Pedido Confirmado!</h2>
+                <p style="margin-bottom: 1rem;">Su pedido ha sido recibido y está pendiente de pago.</p>
+                <div style="background: #F5F5DC; padding: 1rem; border-radius: 8px; margin: 1rem 0;">
+                    <strong style="color: #8B4513;">Banco: Banco Popular Dominicano</strong><br>
+                    Panadería Santo Este<br>
+                    Cuenta: 123-456-789<br><br>
+                    <strong style="color: #8B4513;">Por favor complete su transferencia usando su Order ID como referencia:</strong><br>
+                    <span style="font-size: 1.2rem; color: #8B4513; font-weight: bold;" id="orderIdDisplay">BBK-2025-0143</span>
+                </div>
+                <button class="cta-button" onclick="sendWhatsAppReceipt()">
+                    <i class="fab fa-whatsapp"></i> Enviar Comprobante por WhatsApp
+                </button>
+                <br><br>
+                <a href="#" onclick="showPage('inicio')" style="color: #8B4513; text-decoration: underline;">Volver al Inicio</a>
+            </div>
+        </section>
+    </div>
+                        
